@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -202,6 +203,23 @@ class OpenCvFramePreview:
             self._disable()
         return self._active
 
+    def pump(self) -> bool:
+        """Process window events while no new frame arrives (keeps HighGUI responsive)."""
+        if not self._active or self._frame_count == 0:
+            return self._active
+        try:
+            key = self._gui.waitKey(1) & 0xFF
+            visible = self._gui.getWindowProperty(
+                PREVIEW_WINDOW_NAME,
+                self._gui.WND_PROP_VISIBLE,
+            )
+            if key in (ord("q"), ord("Q")) or visible < 1:
+                self._disable()
+        except Exception:
+            LOGGER.warning("debug preview disabled after event failure", exc_info=True)
+            self._disable()
+        return self._active
+
     def close(self) -> None:
         self._disable()
 
@@ -213,3 +231,71 @@ class OpenCvFramePreview:
             self._gui.destroyWindow(PREVIEW_WINDOW_NAME)
         except Exception:
             LOGGER.debug("debug preview window was already closed", exc_info=True)
+
+
+class ThreadedFramePreview:
+    """Owns the HighGUI window on a single dedicated thread.
+
+    Inference runs on arbitrary pool threads (asyncio.to_thread). On Windows a
+    HighGUI window only receives messages on the thread that created it, so
+    calling imshow from rotating threads (or not at all while idle) leaves the
+    window "Not responding" and closing it kills the whole worker process.
+    """
+
+    def __init__(
+        self,
+        inner_factory: Callable[[], OpenCvFramePreview] = OpenCvFramePreview,
+        idle_interval_s: float = 0.03,
+    ) -> None:
+        self._inner_factory = inner_factory
+        self._idle_interval_s = idle_interval_s
+        self._condition = threading.Condition()
+        self._pending: PreviewFrame | None = None
+        self._active = True
+        self._stopping = False
+        self._thread = threading.Thread(
+            target=self._run,
+            name="gesture-debug-preview",
+            daemon=True,
+        )
+        self._thread.start()
+
+    def show(self, frame: PreviewFrame) -> bool:
+        with self._condition:
+            if not self._active:
+                return False
+            self._pending = frame
+            self._condition.notify()
+            return True
+
+    def close(self) -> None:
+        with self._condition:
+            self._stopping = True
+            self._condition.notify()
+        if self._thread is not threading.current_thread():
+            self._thread.join(timeout=2.0)
+
+    def _run(self) -> None:
+        try:
+            inner = self._inner_factory()
+        except Exception:
+            LOGGER.warning("debug preview could not start", exc_info=True)
+            with self._condition:
+                self._active = False
+            return
+        try:
+            while True:
+                with self._condition:
+                    if self._pending is None and not self._stopping:
+                        self._condition.wait(timeout=self._idle_interval_s)
+                    if self._stopping:
+                        break
+                    frame, self._pending = self._pending, None
+                active = inner.show(frame) if frame is not None else inner.pump()
+                if not active:
+                    with self._condition:
+                        self._active = False
+                        self._pending = None
+                    break
+        finally:
+            inner.close()

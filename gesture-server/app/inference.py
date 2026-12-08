@@ -17,7 +17,7 @@ from .protocol import (
     PoseResult,
     PoseTimings,
 )
-from .preview import FramePreview, OpenCvFramePreview, PreviewFrame
+from .preview import FramePreview, PreviewFrame, ThreadedFramePreview
 
 
 MODEL_NAME = "yolo11s-pose"
@@ -264,7 +264,7 @@ def create_cuda_engine(
     model_loader: ModelLoader = _default_model_loader,
     cuda: CudaRuntime | None = None,
     clock: Clock = time.perf_counter,
-    preview_factory: PreviewFactory = OpenCvFramePreview,
+    preview_factory: PreviewFactory = ThreadedFramePreview,
 ) -> CudaYoloPoseEngine:
     if _sha256(settings.model_path) != settings.model_sha256:
         raise EngineStartupError("model hash does not match configured SHA-256")
