@@ -58,7 +58,7 @@ gesture-server/    serviço Python de inferência de pose em GPU
 gesture-poc/       prova de conceito e pesos do modelo YOLO11 Pose
 scripts/           criação de administrador, convites e demonstração
 deploy/demo/       configuração do gateway Caddy da demonstração
-docs/              documentação de continuidade e roteiro da demonstração
+docs/              roteiro da demonstração pública
 ```
 
 ## Requisitos
