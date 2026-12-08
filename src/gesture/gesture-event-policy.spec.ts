@@ -222,11 +222,11 @@ describe('GestureEventPolicy reservation', () => {
     ).not.toThrow();
   });
 
-  it('allows only one accepted event per auction in each five-second window', () => {
+  it('allows only one accepted event per auction in each 1.5-second window', () => {
     policy.reserve('auction-1', 'event-1', NOW);
 
     try {
-      policy.reserve('auction-1', 'event-2', NOW + 4_999);
+      policy.reserve('auction-1', 'event-2', NOW + 1_499);
       throw new Error('Expected rate-limit rejection');
     } catch (error) {
       expect(error).toBeInstanceOf(HttpException);
@@ -236,10 +236,10 @@ describe('GestureEventPolicy reservation', () => {
     }
 
     expect(() =>
-      policy.reserve('auction-2', 'event-3', NOW + 4_999),
+      policy.reserve('auction-2', 'event-3', NOW + 1_499),
     ).not.toThrow();
     expect(() =>
-      policy.reserve('auction-1', 'event-4', NOW + 5_000),
+      policy.reserve('auction-1', 'event-4', NOW + 1_500),
     ).not.toThrow();
   });
 

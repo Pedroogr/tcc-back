@@ -11,7 +11,7 @@ import type { GesturePersonBox } from '../commerce/commerce-events';
 
 export const GESTURE_EVENT_DISPLAY_MS = 10_000;
 export const GESTURE_EVENT_CAPTURE_SKEW_MS = 30_000;
-export const GESTURE_EVENT_RATE_WINDOW_MS = 5_000;
+export const GESTURE_EVENT_RATE_WINDOW_MS = 1_500;
 export const GESTURE_EVENT_ID_TTL_MS = 60_000;
 export const GESTURE_EVENT_ID_LIMIT = 512;
 export const GESTURE_SNAPSHOT_MAX_BYTES = 256 * 1024;
